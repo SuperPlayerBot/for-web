@@ -205,6 +205,8 @@ type ServerMessage =
   | {
       type: "UserMoveVoiceChannel";
       node: string;
+      from: string;
+      to: string;
       token: string;
     }
   | {
@@ -1088,7 +1090,17 @@ export async function handleEvent(
       break;
     }
     case "VoiceChannelMove": {
-      // todo
+      const oldchannel = client.channels.getOrPartial(event.from);
+      if (oldchannel) {
+        oldchannel.voiceParticipants.delete(event.user);
+      }
+      const newchannel = client.channels.getOrPartial(event.to);
+      if (newchannel) {
+        newchannel.voiceParticipants.set(
+          event.state.id,
+          new VoiceParticipant(client, event.state),
+        );
+      }
       break;
     }
     case "UserVoiceStateUpdate": {
@@ -1100,7 +1112,7 @@ export async function handleEvent(
       break;
     }
     case "UserMoveVoiceChannel": {
-      // todo
+      client.emit("userMoveVoiceChannel", event.node, event.from, event.to, event.token);
       break;
     }
     case "UserSlowmodes": {
