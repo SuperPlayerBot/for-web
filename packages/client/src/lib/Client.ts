@@ -111,16 +111,10 @@ export type Events = {
 
   /**
    * Event triggered when a client user is moved from one voice channel to another,
-   * following an action to move members between voice channels performed by
-   * a user with the 'MoveMembers' permission.
+   * following an action to move members between voice channels performed by a user with the 'MoveMembers' permission.
    * Listeners are expected to reconnect to the new channel using the given token.
    */
-  userMoveVoiceChannel: [
-    node: string,
-    from: string,
-    to: string,
-    token: string,
-  ];
+  userMoveVoiceChannel: [node: string, from: string, to: string, token: string];
 };
 
 /**
