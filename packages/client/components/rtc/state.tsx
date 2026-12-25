@@ -860,14 +860,16 @@ export function VoiceContext(props: { children: JSX.Element }) {
 
     const newChannel = client().channels.get(to);
     if (newChannel) {
-      voice.reconnectAfterMove(newChannel, {
-        node,
-        token,
-      }).catch(modals.showError);
+      voice
+        .reconnectAfterMove(newChannel, {
+          node,
+          token,
+        })
+        .catch(modals.showError);
     }
   };
 
-    /**
+  /**
    * The effect listens for the `userMoveVoiceChannel` event,
    * and stops listening when it is re-initialized to avoid duplicate listeners.
    */
