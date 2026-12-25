@@ -1112,7 +1112,13 @@ export async function handleEvent(
       break;
     }
     case "UserMoveVoiceChannel": {
-      client.emit("userMoveVoiceChannel", event.node, event.from, event.to, event.token);
+      client.emit(
+        "userMoveVoiceChannel",
+        event.node,
+        event.from,
+        event.to,
+        event.token,
+      );
       break;
     }
     case "UserSlowmodes": {
