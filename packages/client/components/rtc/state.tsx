@@ -6,6 +6,7 @@ import {
   createSignal,
   JSX,
   on,
+  onCleanup,
   Setter,
   useContext,
 } from "solid-js";
@@ -26,7 +27,7 @@ import {
   VideoPresets,
 } from "livekit-client";
 
-import { SoundController, useSound } from "@revolt/client";
+import { SoundController, useClient, useSound } from "@revolt/client";
 import { useInstance } from "@revolt/instance";
 import { ModalController, useModals } from "@revolt/modal";
 import { useState } from "@revolt/state";
@@ -400,6 +401,30 @@ export class Voice {
       this.sound.playSound("userLeaveVoice");
     } catch (e) {
       this.onErr(e);
+    }
+  }
+
+  /**
+   * Reconnects the user after they have been moved,
+   * by locating the voice server by its name and connecting with the provided token.
+   */
+  async reconnectAfterMove(
+    channel: Channel,
+    move: { node: string; token: string },
+  ) {
+    const server = this.config.features.livekit.nodes.find(
+      (n) => n.name === move.node,
+    );
+
+    if (server) {
+      await this.connect(channel, {
+        url: server.public_url,
+        token: move.token,
+      });
+    } else {
+      this.onErr(
+        "Voice server not found, try again. If it still doesn't work, please report it.",
+      );
     }
   }
 
@@ -823,6 +848,36 @@ export function VoiceContext(props: { children: JSX.Element }) {
   const sound = useSound();
   const device = useDevice();
   const voice = new Voice(state.voice, modals, sound, device);
+
+  const client = useClient();
+
+  /**
+   * This function is called when the server moves someone to another voice channel.
+   * This function connects the user to the new voice channel only if they are still in the previous channel.
+   */
+  const onMoved = (node: string, from: string, to: string, token: string) => {
+    if (voice.channel()?.id !== from) return;
+
+    const newChannel = client().channels.get(to);
+    if (newChannel) {
+      voice.reconnectAfterMove(newChannel, {
+        node,
+        token,
+      }).catch(modals.showError);
+    }
+  };
+
+    /**
+   * The effect listens for the `userMoveVoiceChannel` event,
+   * and stops listening when it is re-initialized to avoid duplicate listeners.
+   */
+  createEffect(() => {
+    const c = client();
+    if (!c) return;
+
+    c.on("userMoveVoiceChannel", onMoved);
+    onCleanup(() => c.off("userMoveVoiceChannel", onMoved));
+  });
 
   return (
     <voiceContext.Provider value={voice}>
