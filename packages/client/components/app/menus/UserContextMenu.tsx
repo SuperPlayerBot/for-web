@@ -366,7 +366,7 @@ export function UserContextMenu(props: {
     );
   }
 
-    /**
+  /**
    * Checks whether the target user can be moved.
    */
   function canMoveVoice() {
@@ -394,7 +394,7 @@ export function UserContextMenu(props: {
     );
   }
 
-    /**
+  /**
    * Returns the voice channels, other than the one the target user is
    * already in, that the client user and the target user can see and connect to.
    */
@@ -669,7 +669,7 @@ export function UserContextMenu(props: {
         </Show>
       </Show>
 
-            {/* Voice moderation: move, disconnect */}
+      {/* Voice moderation: move, disconnect */}
       <Show when={canMoveVoice() || canDisconnectVoice()}>
         <ContextMenuDivider />
         <Show when={canMoveVoice() && moveTargets().length > 0}>
