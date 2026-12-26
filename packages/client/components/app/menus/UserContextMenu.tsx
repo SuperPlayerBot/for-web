@@ -6,13 +6,14 @@ import { useState } from "@revolt/state";
 import { Slider, Symbol, Text } from "@revolt/ui";
 import { useNavigate } from "@solidjs/router";
 import type { Channel, Message, ServerMember, User } from "@stoat/lib";
-import { type JSX, Match, Show, Switch } from "solid-js";
+import { For, type JSX, Match, Show, Switch } from "solid-js";
 import { styled } from "styled-system/jsx";
 
 import {
   ContextMenu,
   ContextMenuButton,
   ContextMenuDivider,
+  ContextMenuSubMenu,
 } from "./ContextMenu";
 import { NotificationContextMenu } from "./shared/NotificationContextMenu";
 
@@ -33,7 +34,7 @@ export function UserContextMenu(props: {
   const state = useState();
   const client = useClient();
   const navigate = useNavigate();
-  const { openModal, modals } = useModals();
+  const { openModal, modals, showError } = useModals();
 
   // server context
   const params = useSmartParams();
@@ -174,6 +175,22 @@ export function UserContextMenu(props: {
       user: props.user!,
       server: client().servers.get(params().serverId!)!,
     });
+  }
+
+  /**
+   * Function responsible for moving the target user to another voice channel.
+   */
+  function moveToVoiceChannel(channelId: string) {
+    props.member!.edit({ voice_channel: channelId }).catch(showError);
+    props.onClose?.();
+  }
+
+  /**
+   * Function responsible for disconnecting the target user from the voice channel.
+   */
+  function disconnectFromVoice() {
+    props.member!.edit({ remove: ["VoiceChannel"] }).catch(showError);
+    props.onClose?.();
   }
 
   /**
@@ -336,6 +353,60 @@ export function UserContextMenu(props: {
       props.channel?.type === "Group" &&
       props.channel.owner?.self &&
       !props.user.self
+    );
+  }
+
+  /**
+   * Returns the voice channel the user is currently in,
+   * or `undefined` if they are not in any.
+   */
+  function currentVoiceChannel() {
+    return props.member?.server?.channels.find(
+      (c) => c.isVoice && c.voiceParticipants.has(props.user.id),
+    );
+  }
+
+    /**
+   * Checks whether the target user can be moved.
+   */
+  function canMoveVoice() {
+    return (
+      !props.user.self &&
+      props.member?.server?.havePermission("MoveMembers") &&
+      props.member.inferiorTo(props.member.server.member!) &&
+      currentVoiceChannel() &&
+      !props.isScreenshare
+    );
+  }
+
+  /**
+   * Checks whether the target user can be disconnected.
+   * Note: this function is identical to `canMoveVoice` until
+   * there is a dedicated permission for disconnecting.
+   */
+  function canDisconnectVoice() {
+    return (
+      !props.user.self &&
+      props.member?.server?.havePermission("MoveMembers") &&
+      props.member.inferiorTo(props.member.server.member!) &&
+      currentVoiceChannel() &&
+      !props.isScreenshare
+    );
+  }
+
+    /**
+   * Returns the voice channels, other than the one the target user is
+   * already in, that the client user and the target user can see and connect to.
+   */
+  function moveTargets() {
+    return (
+      props.member?.server?.channels.filter(
+        (c) =>
+          c.isVoice &&
+          !c.voiceParticipants.has(props.user.id) &&
+          c.havePermission("ViewChannel", "Connect") &&
+          props.member!.hasPermission(c, "ViewChannel", "Connect"),
+      ) ?? []
     );
   }
 
@@ -594,6 +665,41 @@ export function UserContextMenu(props: {
             destructive
           >
             <Trans>Cancel friend request</Trans>
+          </ContextMenuButton>
+        </Show>
+      </Show>
+
+            {/* Voice moderation: move, disconnect */}
+      <Show when={canMoveVoice() || canDisconnectVoice()}>
+        <ContextMenuDivider />
+        <Show when={canMoveVoice() && moveTargets().length > 0}>
+          <ContextMenuSubMenu
+            buttonContent={<Trans>Move to...</Trans>}
+            icon={<Symbol size={16}>drive_file_move</Symbol>}
+          >
+            <For each={moveTargets()}>
+              {(c) => (
+                <ContextMenuButton
+                  onClick={() => moveToVoiceChannel(c.id)}
+                  _titleCase={false}
+                >
+                  {c.name}
+                </ContextMenuButton>
+              )}
+            </For>
+          </ContextMenuSubMenu>
+        </Show>
+        <Show when={canDisconnectVoice()}>
+          <ContextMenuButton
+            icon={
+              <IconSlot>
+                <Symbol size={16}>call_end</Symbol>
+              </IconSlot>
+            }
+            onClick={disconnectFromVoice}
+            destructive
+          >
+            <Trans>Disconnect from voice</Trans>
           </ContextMenuButton>
         </Show>
       </Show>
